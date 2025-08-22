@@ -1,4 +1,4 @@
-_schema-version: 3.3.0
+_schema-version: '3.1'
 ID: risk-management
 version: 3.0.0
 description: "Template for the Learning Journey Building side-by-side extensions on SAP BTP"
@@ -8,17 +8,15 @@ build-parameters:
   before-all:
     - builder: custom
       commands:
-        - npm ci
         - npx cds build --production
 modules:
   - name: risk-management-srv
     type: nodejs
     path: gen/srv
     parameters:
-      instances: 1
       buildpack: nodejs_buildpack
     build-parameters:
-      builder: npm-ci
+      builder: npm
     provides:
       - name: srv-api # required by consumers of CAP services (e.g. approuter)
         properties:
@@ -38,7 +36,7 @@ modules:
 
   - name: risk-management
     type: approuter.nodejs
-    path: app/router
+    path: app/ # from cds.env.folders. Consider also cds.env.build.target -> gen/app
     parameters:
       keep-existing-routes: true
       disk-quota: 256M
@@ -69,18 +67,21 @@ resources:
         xsappname: risk-management-${org}-${space}
         tenant-mode: dedicated
         role-collections:
-          - name: 'RiskViewer (risk-management ${org}-${space})'
-            description: 'generated'
+          - name: 'RiskManager-${org}-${space}'
+            description: Manage Risks
             role-template-references:
-              - '$XSAPPNAME.RiskViewer'
-          - name: 'RiskManager (risk-management ${org}-${space})'
-            description: 'generated'
+              - $XSAPPNAME.RiskManager
+          - name: 'RiskViewer-${org}-${space}'
+            description: View Risks
             role-template-references:
-              - '$XSAPPNAME.RiskManager'
+              - $XSAPPNAME.RiskViewer
         oauth2-configuration:
           redirect-uris:
             - https://**.hana.ondemand.com/login/callback # Wildcard redirect to SAP BTP (You might want to make this more exclusive)
- # example: - https://risk-managementapprouter.cfapps.eu10-004.hana.ondemand.com/login/callback
+            - https://*~{app-api/app-uri}/**
+            # example: - https://risk-management-approuter.cfapps.eu10-004.hana.ondemand.com/login/callback
+    requires:
+      - name: app-api
   - name: risk-management-db
     type: com.sap.xs.hdi-container
     parameters:
